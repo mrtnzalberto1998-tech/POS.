@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "Product": {
+      "title": "Product",
+      "description": "A product available for sale in the POS.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "The name of the product." },
+        "packQuantity": { "type": "number", "description": "Quantity per pack/bulto." },
+        "packCostUsd": { "type": "number", "description": "Cost per pack in USD." },
+        "packCostBs": { "type": "number", "description": "Cost per pack in BS." },
+        "margin": { "type": "number", "description": "Profit margin percentage." },
+        "hasIva": { "type": "boolean", "description": "Whether the product has 16% IVA." },
+        "unitPriceUsd": { "type": "number", "description": "Calculated unit price in USD." },
+        "unitPriceBs": { "type": "number", "description": "Calculated unit price in BS." },
+        "stock": { "type": "number", "description": "Virtual stock quantity." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Last update timestamp." }
+      },
+      "required": ["name", "packQuantity", "packCostUsd", "packCostBs", "margin", "hasIva", "unitPriceUsd", "unitPriceBs"]
+    },
+    "Sale": {
+      "title": "Sale",
+      "description": "A recorded sale transaction.",
+      "type": "object",
+      "properties": {
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the sale occurred." },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "productId": { "type": "string" },
+              "name": { "type": "string" },
+              "quantity": { "type": "number" },
+              "unitPriceUsd": { "type": "number" },
+              "unitPriceBs": { "type": "number" }
+            }
+          }
+        },
+        "totalUsd": { "type": "number" },
+        "totalBs": { "type": "number" },
+        "clientId": { "type": "string", "description": "ID of the client for credit sales." },
+        "payments": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "method": { "type": "string", "enum": ["Efectivo", "Pago Movil", "Transferencia", "Divisas", "Zelle"] },
+              "amount": { "type": "number" },
+              "currency": { "type": "string", "enum": ["USD", "BS"] }
+            }
+          }
+        }
+      },
+      "required": ["timestamp", "items", "totalUsd", "totalBs", "payments"]
+    },
+    "Settings": {
+      "title": "Settings",
+      "description": "Global application settings.",
+      "type": "object",
+      "properties": {
+        "exchangeRate": { "type": "number", "description": "USD to BS exchange rate." }
+      },
+      "required": ["exchangeRate"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "A customer who can buy on credit.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the client." },
+        "phone": { "type": "string", "description": "Phone number." },
+        "email": { "type": "string", "description": "Email address." },
+        "address": { "type": "string", "description": "Physical address." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Registration date." }
+      },
+      "required": ["name", "phone", "createdAt"]
+    },
+    "Debt": {
+      "title": "Debt",
+      "description": "A debt item for a client.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "description": "ID of the client." },
+        "productId": { "type": "string", "description": "ID of the product." },
+        "productName": { "type": "string", "description": "Name of the product." },
+        "quantity": { "type": "number", "description": "Quantity purchased." },
+        "unitPriceUsdAtTime": { "type": "number", "description": "Unit price in USD at the time of purchase." },
+        "unitPriceBsAtTime": { "type": "number", "description": "Unit price in BS at the time of purchase." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the debt was created." },
+        "status": { "type": "string", "enum": ["pending", "paid"], "description": "Status of the debt." },
+        "paidAt": { "type": "string", "format": "date-time", "description": "When the debt was paid." },
+        "surcharge": { "type": "number", "description": "Surcharge percentage applied." },
+        "totalPaidUsd": { "type": "number", "description": "Total paid in USD including surcharge." },
+        "totalPaidBs": { "type": "number", "description": "Total paid in BS including surcharge." },
+        "saleId": { "type": "string", "description": "ID of the associated sale." }
+      },
+      "required": ["clientId", "productId", "productName", "quantity", "unitPriceUsdAtTime", "unitPriceBsAtTime", "timestamp", "status"]
+    },
+    "PriceHistory": {
+      "title": "Price History",
+      "description": "Historical record of a product's price changes.",
+      "type": "object",
+      "properties": {
+        "unitPriceUsd": { "type": "number", "description": "Unit price in USD at this point in time." },
+        "unitPriceBs": { "type": "number", "description": "Unit price in BS at this point in time." },
+        "timestamp": { "type": "string", "format": "date-time", "description": "When the price change was recorded." },
+        "reason": { "type": "string", "description": "Optional reason for the change." }
+      },
+      "required": ["unitPriceUsd", "unitPriceBs", "timestamp"]
+    },
+    "Reminder": {
+      "title": "Payment Reminder",
+      "description": "A scheduled reminder for a client's payment.",
+      "type": "object",
+      "properties": {
+        "clientId": { "type": "string", "description": "ID of the client." },
+        "frequency": { "type": "string", "enum": ["once", "daily", "weekly", "monthly"], "description": "How often to remind." },
+        "method": { "type": "string", "enum": ["app", "email"], "description": "How to send the reminder." },
+        "nextRun": { "type": "string", "format": "date-time", "description": "When the next reminder should trigger." },
+        "status": { "type": "string", "enum": ["active", "paused", "completed"], "description": "Current status of the reminder." },
+        "message": { "type": "string", "description": "Custom message for the reminder." },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["clientId", "frequency", "method", "nextRun", "status"]
+    }
+  },
+  "firestore": {
+    "/products/{productId}": {
+      "schema": "Product",
+      "description": "Collection of products."
+    },
+    "/products/{productId}/price_history/{historyId}": {
+      "schema": "PriceHistory",
+      "description": "Historical price records for a specific product."
+    },
+    "/sales/{saleId}": {
+      "schema": "Sale",
+      "description": "Collection of sales."
+    },
+    "/settings/global": {
+      "schema": "Settings",
+      "description": "Global settings document."
+    },
+    "/clients/{clientId}": {
+      "schema": "Client",
+      "description": "Collection of clients."
+    },
+    "/debts/{debtId}": {
+      "schema": "Debt",
+      "description": "Collection of client debts."
+    },
+    "/reminders/{reminderId}": {
+      "schema": "Reminder",
+      "description": "Collection of payment reminders."
+    }
+  }
+}

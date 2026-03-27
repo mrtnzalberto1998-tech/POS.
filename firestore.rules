@@ -1,0 +1,215 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    // Collection: products
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - packQuantity: number (required)
+    //   - packCostUsd: number (required)
+    //   - packCostBs: number (required)
+    //   - margin: number (required)
+    //   - hasIva: bool (required)
+    //   - unitPriceUsd: number (required)
+    //   - unitPriceBs: number (required)
+    //   - stock: number (optional)
+    //   - updatedAt: timestamp (optional)
+    //
+    // Collection: sales
+    // Document ID: auto-generated
+    // Fields:
+    //   - timestamp: timestamp (required)
+    //   - items: list (required)
+    //   - totalUsd: number (required)
+    //   - totalBs: number (required)
+    //   - clientId: string (optional)
+    //   - payments: list (required)
+    //     - method: string
+    //     - amount: number
+    //     - currency: string
+    //
+    // Collection: settings
+    // Document ID: global
+    // Fields:
+    //   - exchangeRate: number (required)
+    //
+    // Collection: clients
+    // Document ID: auto-generated
+    // Fields:
+    //   - name: string (required)
+    //   - phone: string (required)
+    //   - email: string (optional)
+    //   - address: string (optional)
+    //   - createdAt: timestamp (required)
+    //
+    // Collection: debts
+    // Document ID: auto-generated
+    // Fields:
+    //   - clientId: string (required)
+    //   - productId: string (required)
+    //   - productName: string (required)
+    //   - quantity: number (required)
+    //   - unitPriceUsdAtTime: number (required)
+    //   - unitPriceBsAtTime: number (required)
+    //   - timestamp: timestamp (required)
+    //   - status: string (required, enum: ['pending', 'paid'])
+    //   - paidAt: timestamp (optional)
+    //   - surcharge: number (optional)
+    //   - totalPaidUsd: number (optional)
+    //   - totalPaidBs: number (optional)
+    //   - saleId: string (optional)
+    //
+    // Collection: products/{productId}/price_history
+    // Document ID: auto-generated
+    // Fields:
+    //   - unitPriceUsd: number (required)
+    //   - unitPriceBs: number (required)
+    //   - timestamp: timestamp (required)
+    //   - reason: string (optional)
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (request.auth.token.email == "mrtnz.alberto1998@gmail.com" && request.auth.token.email_verified == true);
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+    function isValidProduct(data) {
+      return hasRequiredFields(['name', 'packQuantity', 'packCostUsd', 'packCostBs', 'margin', 'hasIva', 'unitPriceUsd', 'unitPriceBs']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.packQuantity is number && data.packQuantity > 0 &&
+             data.packCostUsd is number && data.packCostUsd >= 0 &&
+             data.packCostBs is number && data.packCostBs >= 0 &&
+             data.margin is number && data.margin >= 0 &&
+             data.hasIva is bool &&
+             data.unitPriceUsd is number && data.unitPriceUsd >= 0 &&
+             data.unitPriceBs is number && data.unitPriceBs >= 0 &&
+             (!('stock' in data) || data.stock is number);
+    }
+
+    function isValidSale(data) {
+      return hasRequiredFields(['timestamp', 'items', 'totalUsd', 'totalBs', 'payments']) &&
+             data.timestamp is timestamp &&
+             data.items is list && data.items.size() > 0 && data.items.size() < 100 &&
+             data.totalUsd is number && data.totalUsd >= 0 &&
+             data.totalBs is number && data.totalBs >= 0 &&
+             data.payments is list && data.payments.size() >= 0 && data.payments.size() < 10 &&
+             (!('clientId' in data) || data.clientId == null || data.clientId is string);
+    }
+
+    function isValidSettings(data) {
+      return hasRequiredFields(['exchangeRate']) &&
+             data.exchangeRate is number && data.exchangeRate > 0;
+    }
+
+    function isValidClient(data) {
+      return hasRequiredFields(['name', 'phone', 'createdAt']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.phone is string && data.phone.size() > 0 && data.phone.size() < 20 &&
+             (!('email' in data) || data.email is string) &&
+             (!('address' in data) || data.address is string) &&
+             data.createdAt is timestamp;
+    }
+
+    function isValidDebt(data) {
+      return hasRequiredFields(['clientId', 'productId', 'productName', 'quantity', 'unitPriceUsdAtTime', 'unitPriceBsAtTime', 'timestamp', 'status']) &&
+             data.clientId is string &&
+             data.productId is string &&
+             data.productName is string &&
+             data.quantity is number && data.quantity > 0 &&
+             data.unitPriceUsdAtTime is number && data.unitPriceUsdAtTime >= 0 &&
+             data.unitPriceBsAtTime is number && data.unitPriceBsAtTime >= 0 &&
+             data.timestamp is timestamp &&
+             data.status in ['pending', 'paid'] &&
+             (!('paidAt' in data) || data.paidAt is timestamp) &&
+             (!('surcharge' in data) || data.surcharge is number) &&
+             (!('totalPaidUsd' in data) || data.totalPaidUsd is number) &&
+             (!('totalPaidBs' in data) || data.totalPaidBs is number) &&
+             (!('saleId' in data) || data.saleId is string);
+    }
+
+    function isValidPriceHistory(data) {
+      return hasRequiredFields(['unitPriceUsd', 'unitPriceBs', 'timestamp']) &&
+             data.unitPriceUsd is number && data.unitPriceUsd >= 0 &&
+             data.unitPriceBs is number && data.unitPriceBs >= 0 &&
+             data.timestamp is timestamp &&
+             (!('reason' in data) || data.reason is string);
+    }
+
+    function isValidReminder(data) {
+      return hasRequiredFields(['clientId', 'frequency', 'method', 'nextRun', 'status']) &&
+             data.clientId is string &&
+             data.frequency in ['once', 'daily', 'weekly', 'monthly'] &&
+             data.method in ['app', 'email'] &&
+             data.nextRun is timestamp &&
+             data.status in ['active', 'paused', 'completed'] &&
+             (!('message' in data) || data.message is string) &&
+             (!('createdAt' in data) || data.createdAt is timestamp);
+    }
+
+    // ===============================================================
+    // Match Rules
+    // ===============================================================
+    match /products/{productId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAdmin() && isValidProduct(request.resource.data);
+      allow delete: if isAdmin();
+
+      match /price_history/{historyId} {
+        allow read: if isAuthenticated();
+        allow create: if isAdmin() && isValidPriceHistory(request.resource.data);
+      }
+    }
+
+    match /sales/{saleId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidSale(request.resource.data);
+      allow update, delete: if isAdmin();
+    }
+
+    match /settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if isAdmin() && isValidSettings(request.resource.data);
+    }
+
+    match /clients/{clientId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidClient(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /debts/{debtId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidDebt(request.resource.data);
+      allow update: if isAuthenticated() && isValidDebt(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /reminders/{reminderId} {
+      allow list: if isAuthenticated();
+      allow get: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidReminder(request.resource.data);
+      allow delete: if isAdmin();
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  "name": "POS Rápido",
+  "description": "Un sistema de punto de venta rápido con gestión de inventario, conversión de divisas (USD/BS) y registro de ventas.",
+  "requestFramePermissions": []
+}
